@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sana Uçuyorum ❤️</title>
+
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: linear-gradient(#87CEEB, #ffb6c1);
+}
+
+canvas {
+  display: block;
+}
+
+#text {
+  position: absolute;
+  width: 100%;
+  top: 10px;
+  color: white;
+  font-size: 22px;
+  text-align: center;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div id="text">Başlamak için tıkla ❤️</div>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const playerImg = new Image();
+playerImg.src = "https://i.imgur.com/EwclYQN.png";
+
+const loveImg = new Image();
+loveImg.src = "https://i.imgur.com/jOClbVz.png";
+
+// 🔥 OYUN DURUMU
+let gameState = "playing";
+
+let bird, pipes, loves, score, gameStarted;
+
+function resetGame() {
+  bird = {
+    x: 120,
+    y: 200,
+    size: 100,
+    gravity: 0.35,
+    lift: -10,
+    velocity: 0
+  };
+
+  pipes = [];
+  loves = [];
+  score = 0;
+  gameStarted = false;
+  gameState = "playing";
+
+  document.getElementById("text").innerText = "Başlamak için tıkla ❤️";
+}
+
+resetGame();
+
+// tıkla
+document.addEventListener("click", () => {
+  if (gameState !== "playing") return;
+  bird.velocity = bird.lift;
+  gameStarted = true;
+});
+
+// boru
+function createPipe() {
+  if (gameState !== "playing") return;
+
+  let gap = 500;
+  let top = Math.random() * (canvas.height - gap);
+
+  pipes.push({
+    x: canvas.width,
+    width: 70,
+    top: top,
+    bottom: canvas.height - top - gap,
+
+    // 🔥 FOTOĞRAF POZİSYONU
+    midY: top + gap / 2
+  });
+}
+
+// ❤️ BORU ARASINDA EŞ FOTO
+function createLove() {
+  if (gameState !== "playing") return;
+  if (pipes.length === 0) return;
+
+  let p = pipes[pipes.length - 1];
+
+  loves.push({
+    x: canvas.width,
+    y: p.midY - 50 // ortalanmış
+  });
+}
+
+// update
+function update() {
+  if (!gameStarted || gameState !== "playing") return;
+
+  bird.velocity += bird.gravity;
+  bird.y += bird.velocity;
+
+  pipes.forEach(p => {
+    p.x -= 1.5;
+
+    if (
+      bird.x + bird.size > p.x &&
+      bird.x < p.x + p.width
+    ) {
+      if (
+        bird.y < p.top ||
+        bird.y + bird.size > canvas.height - p.bottom
+      ) {
+        endGame();
+      }
+    }
+  });
+
+  loves.forEach((l, i) => {
+    l.x -= 1.5;
+
+    let dx = bird.x - l.x;
+    let dy = bird.y - l.y;
+
+    if (Math.sqrt(dx*dx + dy*dy) < 60) {
+      loves.splice(i, 1);
+      score++;
+      showMessage();
+
+      if (score === 3) {
+        winGame();
+      }
+    }
+  });
+
+  pipes = pipes.filter(p => p.x > -100);
+  loves = loves.filter(l => l.x > -100);
+}
+
+// çizim
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // SEN (YUVARLAK)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(bird.x + 50, bird.y + 50, 50, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(playerImg, bird.x, bird.y, 100, 100);
+  ctx.restore();
+
+  // BORULAR
+  ctx.fillStyle = "green";
+  pipes.forEach(p => {
+    ctx.fillRect(p.x, 0, p.width, p.top);
+    ctx.fillRect(p.x, canvas.height - p.bottom, p.width, p.bottom);
+  });
+
+  // ❤️ EŞİN (YUVARLAK)
+  loves.forEach(l => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(l.x + 50, l.y + 50, 50, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(loveImg, l.x, l.y, 100, 100);
+    ctx.restore();
+  });
+
+  ctx.fillStyle = "white";
+  ctx.font = "22px Arial";
+  ctx.fillText("Aşk: " + score, 20, 30);
+}
+
+// loop
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+setInterval(createPipe, 2800);
+setInterval(createLove, 2000);
+
+loop();
+
+// ❌ KAYBETME
+function endGame() {
+  if (gameState !== "playing") return;
+
+  gameState = "lost";
+  document.getElementById("text").innerText = "Kaybettin 😔";
+
+  resetGame();
+}
+
+// 🏆 KAZANMA (AUTO VIDEO)
+function winGame() {
+  if (gameState !== "playing") return;
+
+  gameState = "won";
+
+  document.body.innerHTML = `
+    <style>
+      body {
+        margin:0;
+        background:black;
+      }
+      video {
+        width:100vw;
+        height:100vh;
+        object-fit:cover;
+      }
+    </style>
+
+    <video autoplay muted>
+      <source src="https://i.imgur.com/mmymtfE.mp4" type="video/mp4">
+    </video>
+  `;
+}
+
+// mesaj
+function showMessage() {
+  const messages = [
+    "SENİ ÇOK SEVİYORUMMM❤️",
+    "İYİ Kİ VARSIN 😘",
+    "KALBİM HER ZAMAN SADECE SANA AİT 💘",
+    "İYİ Kİ HAYATIMDASIN 💖",
+	"İYİ Kİ KARIMSIN💖",
+	"ÖMÜRLÜK SEVDAMSIN KARIMMM💖"
+	
+  ];
+
+  document.getElementById("text").innerText =
+    messages[Math.floor(Math.random()*messages.length)];
+}
+</script>
+
+</body>
+</html>
